@@ -1,0 +1,110 @@
+╔══════════════════════════════════════╗
+║       === IM客户端测试Demo ===               ║
+║  HTTP: http://localhost:8081                      ║
+║  WS  : ws://localhost:9090/ws                   ║
+╚══════════════════════════════════════╝
+
+┌─────────────────────────────────────────
+│ 步骤1 - 账号准备
+└─────────────────────────────────────────
+  [导入账号] user_A -> 成功(code=0)
+  [导入账号] user_B -> 成功(code=0)
+  [导入账号] user_C -> 成功(code=0)
+  [设置资料] user_A -> 成功(code=0)
+  [设置资料] user_B -> 成功(code=0)
+  [设置资料] user_C -> 成功(code=0)
+  账号准备完成！
+
+┌─────────────────────────────────────────
+│ 步骤2 - 好友关系
+└─────────────────────────────────────────
+  [A添加B为好友] -> 成功(code=0)
+  [A添加C为好友] -> 成功(code=0)
+  [A的好友列表]
+    - user_B (备注: 好朋友B)
+    - user_C (备注: 好朋友C)
+  好友关系设置完成！
+
+┌─────────────────────────────────────────
+│ 步骤3 - WebSocket连接
+└─────────────────────────────────────────
+  [user_A] WebSocket连接成功
+  [user_B] WebSocket连接成功
+  [user_C] WebSocket连接成功
+  [user_A 收到消息] {type=auth_resp, status=ok}
+  [user_B 收到消息] {type=auth_resp, status=ok}
+  [user_C 收到消息] {type=auth_resp, status=ok}
+  WebSocket连接建立完成！
+
+┌─────────────────────────────────────────
+│ 步骤4 - 单聊测试
+└─────────────────────────────────────────
+  [A->B发消息] 内容: 你好，我是A -> 成功(code=0)
+  消息ID: 316130511699447808
+  [user_B 收到消息] {type=chat, from=user_A, to=user_B, content=你好，我是A}
+
+  [user_A 收到消息] {type=chat, from=user_B, to=user_A, content=你好A，我是B}
+  [B->A回复] 内容: 你好A，我是B -> 成功(code=0)
+
+  [A-B聊天记录]
+    [user_B -> user_A] 你好A，我是B  (msgId=316130515201691648)
+    [user_A -> user_B] 你好，我是A  (msgId=316130511699447808)
+  [user_B 收到消息] {"toId":"user_B","msgId":316130511699447808,"type":"revoke","fromId":"user_A"}
+
+  [撤回消息] msgId=316130511699447808 -> 成功(code=0)
+
+  单聊测试完成！
+
+┌─────────────────────────────────────────
+│ 步骤5 - 群聊测试
+└─────────────────────────────────────────
+  [创建群组] -> 成功(code=0)
+  群组ID: group_1779438589618_2754
+  [群详情] 名称=测试群组 群主=user_A
+  [群成员列表]
+    - user_A 角色=1
+    - user_B 角色=3
+    - user_C 角色=3
+
+  [user_A 收到消息] {type=group_chat, groupId=group_1779438589618_2754, from=user_A, content=大家好，群聊测试}
+  [user_C 收到消息] {type=group_chat, groupId=group_1779438589618_2754, from=user_A, content=大家好，群聊测试}
+  [user_B 收到消息] {type=group_chat, groupId=group_1779438589618_2754, from=user_A, content=大家好，群聊测试}
+  [A->群] 内容: 大家好，群聊测试 -> 成功(code=0)
+  群消息ID: 316130521161797632
+
+  [user_C 收到消息] {type=group_chat, groupId=group_1779438589618_2754, from=user_B, content=收到！}
+  [user_A 收到消息] {type=group_chat, groupId=group_1779438589618_2754, from=user_B, content=收到！}
+  [user_B 收到消息] {type=group_chat, groupId=group_1779438589618_2754, from=user_B, content=收到！}
+  [B->群] 内容: 收到！ -> 成功(code=0)
+
+  [群历史消息]
+    [user_B -> 群group_1779438589618_2754] 收到！  (msgId=316130524596932608)
+    [user_A -> 群group_1779438589618_2754] 大家好，群聊测试  (msgId=316130521161797632)
+  [user_C 收到消息] {"type":"group_revoke","msgId":316130521161797632,"groupId":"group_1779438589618_2754","operatorId":"user_A"}
+  [user_B 收到消息] {"type":"group_revoke","msgId":316130521161797632,"groupId":"group_1779438589618_2754","operatorId":"user_A"}
+  [user_A 收到消息] {"type":"group_revoke","msgId":316130521161797632,"groupId":"group_1779438589618_2754","operatorId":"user_A"}
+
+  [撤回群消息] msgId=316130521161797632 -> 成功(code=0)
+
+  群聊测试完成！
+
+┌─────────────────────────────────────────
+│ 步骤6 - 清理
+└─────────────────────────────────────────
+  [user_A] WebSocket连接已关闭
+  [user_B] WebSocket连接已关闭
+  [user_C] WebSocket连接已关闭
+  所有WebSocket连接已关闭
+
+╔══════════════════════════════════════╗
+║           测试结果汇总                                      ║
+╠══════════════════════════════════════╣
+║  账号准备       : 完成                ║
+║  好友关系       : 完成                ║
+║  WebSocket连接  : 完成                ║
+║  单聊测试       : 完成                ║
+║  群聊测试       : 完成                ║
+║  连接清理       : 完成                ║
+╚══════════════════════════════════════╝
+
+Process finished with exit code 0

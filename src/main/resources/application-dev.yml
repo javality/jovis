@@ -1,0 +1,46 @@
+server:
+  port: 8081
+
+spring:
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 100MB
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+  datasource:
+    url: jdbc:mysql://localhost:3306/jovis_im?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai
+    username: jovis_user
+    password: 11111a
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      database: 0
+
+mybatis-plus:
+  mapper-locations: classpath:mapper/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
+netty:
+  websocket:
+    port: 9090
+    path: /ws
+    worker-threads: 0
+
+im:
+  callback:
+    enabled: true
+    url: http://localhost:8081/callback/receive
+
+cos:
+  secret-id: xxxxxxxxxxxxxxxxxx
+  secret-key: xxxxxxxxxxxxxxxxxxxxx
+  region: ap-guangzhou
+  bucket: xxxxxxxxxxxx
+  base-url: https://hxxxxxxx.cos.ap-guangzhou.myqcloud.com
