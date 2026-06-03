@@ -9,6 +9,7 @@ import com.jovis.im.mapper.AccountMapper;
 import com.jovis.im.mapper.GroupMapper;
 import com.jovis.im.mapper.GroupMemberMapper;
 import com.jovis.im.mapper.GroupMessageMapper;
+import com.jovis.im.mapper.ProfileMapper;
 import com.jovis.im.model.dto.GroupCreateDto;
 import com.jovis.im.model.dto.GroupMemberAddDto;
 import com.jovis.im.model.dto.GroupMessageSendDto;
@@ -48,6 +49,7 @@ public class GroupServiceImpl implements GroupService {
     private final GroupMemberMapper groupMemberMapper;
     private final GroupMessageMapper groupMessageMapper;
     private final AccountMapper accountMapper;
+    private final ProfileMapper profileMapper;
     private final SessionManager sessionManager;
     private final RecentContactService recentContactService;
     private final SnowflakeIdGenerator snowflakeIdGenerator;
@@ -118,11 +120,17 @@ public class GroupServiceImpl implements GroupService {
         // 批量查询Account昵称作为备选
         Set<String> userIds = members.stream().map(GroupMember::getUserId).collect(Collectors.toSet());
         Map<String, String> nicknameMap = new java.util.HashMap<>();
+        Map<String, String> avatarMap = new java.util.HashMap<>();
         if (!userIds.isEmpty()) {
             List<Account> accounts = accountMapper.selectList(
                     new LambdaQueryWrapper<Account>().in(Account::getUserId, userIds)
             );
             accounts.forEach(a -> nicknameMap.put(a.getUserId(), a.getNickname()));
+            // 批量查询Profile头像
+            List<com.jovis.im.model.entity.Profile> profiles = profileMapper.selectList(
+                    new LambdaQueryWrapper<com.jovis.im.model.entity.Profile>().in(com.jovis.im.model.entity.Profile::getUserId, userIds)
+            );
+            profiles.forEach(p -> { if (p.getAvatar() != null) avatarMap.put(p.getUserId(), p.getAvatar()); });
         }
         return members.stream().map(m -> {
             GroupMemberVo vo = toGroupMemberVo(m);
@@ -130,6 +138,7 @@ public class GroupServiceImpl implements GroupService {
             if (vo.getNickname() == null || vo.getNickname().isBlank()) {
                 vo.setNickname(nicknameMap.getOrDefault(m.getUserId(), m.getUserId()));
             }
+            vo.setAvatar(avatarMap.get(m.getUserId()));
             return vo;
         }).collect(Collectors.toList());
     }

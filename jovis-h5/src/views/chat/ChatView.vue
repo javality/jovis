@@ -137,8 +137,8 @@
           <van-icon v-if="isGroupOwner" name="minus" size="20" color="#ee0a24" @click="showKickMode = !showKickMode" />
         </span>
       </h3>
-      <div class="member-grid">
-        <div v-for="m in memberList" :key="m.userId" class="member-item" :class="{ 'kick-mode': showKickMode && m.userId !== userStore.userId }">
+      <div class="member-grid" ref="memberGridRef" @scroll="onMemberScroll">
+        <div v-for="m in visibleMembers" :key="m.userId" class="member-item" :class="{ 'kick-mode': showKickMode && m.userId !== userStore.userId }">
           <div style="position:relative;">
             <van-image round width="44" height="44" :src="m.avatar">
               <template #error><van-icon name="user-o" size="22" /></template>
@@ -146,7 +146,7 @@
             <van-icon v-if="showKickMode && m.userId !== userStore.userId" name="cross" size="14" class="kick-badge" @click="kickMember(m)" />
             <van-icon v-if="mutedUserIds.has(m.userId)" name="volume-o" size="12" class="mute-badge" />
           </div>
-          <span class="member-name">{{ m.nickname || m.userId }}</span>
+          <span class="member-name">{{ truncName(m.nickname || m.userId) }}</span>
         </div>
       </div>
 
@@ -202,7 +202,7 @@
       <div v-if="inviteFriends.length === 0" style="text-align:center; padding: 30px 0; color: #999;">没有可邀请的好友</div>
       <van-checkbox-group v-model="inviteSelected" v-else>
         <van-cell-group>
-          <van-cell v-for="f in inviteFriends" :key="f.friendId" :title="f.remark || f.friendId" clickable @click="toggleInvite(f.friendId)">
+          <van-cell v-for="f in inviteFriends" :key="f.friendId" :title="f.remark || f.nickname || f.friendId" clickable @click="toggleInvite(f.friendId)">
             <template #right-icon>
               <van-checkbox :name="f.friendId" shape="square" />
             </template>
@@ -337,6 +337,26 @@ const showMembers = ref(false)
 const memberList = ref([])
 const isGroupOwner = ref(false)
 const showKickMode = ref(false)
+const memberGridRef = ref(null)
+const memberPageSize = 20
+const memberVisibleCount = ref(20)
+
+const visibleMembers = computed(() => memberList.value.slice(0, memberVisibleCount.value))
+
+function onMemberScroll() {
+  const el = memberGridRef.value
+  if (!el) return
+  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 10) {
+    if (memberVisibleCount.value < memberList.value.length) {
+      memberVisibleCount.value += memberPageSize
+    }
+  }
+}
+
+function truncName(name) {
+  if (!name) return ''
+  return name.length > 5 ? name.slice(0, 5) + '...' : name
+}
 
 // 群资料
 const groupInfo = ref({ name: '', announcement: '' })
@@ -484,9 +504,19 @@ async function onImageSelected(e) {
 }
 
 // ===== 录音功能 =====
+const recordPending = ref(false) // 正在等待麦克风授权
+
 async function startRecording() {
+  recordPending.value = true
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    // 如果在等待期间用户已松手，直接取消
+    if (!recordPending.value) {
+      stream.getTracks().forEach(t => t.stop())
+      showTip('语音时间太短')
+      return
+    }
+    recordPending.value = false
     audioChunks.value = []
     mediaRecorder.value = new MediaRecorder(stream)
     mediaRecorder.value.ondataavailable = (e) => {
@@ -501,11 +531,17 @@ async function startRecording() {
       if (recordingSeconds.value >= 60) stopAndSend()
     }, 1000)
   } catch (e) {
+    recordPending.value = false
     showTip('麦克风权限被拒绝')
   }
 }
 
 async function stopAndSend() {
+  // 如果还在等待麦克风授权，标记取消
+  if (recordPending.value) {
+    recordPending.value = false
+    return
+  }
   if (!isRecording.value) return
   clearInterval(recordingTimer.value)
   isRecording.value = false
@@ -616,14 +652,11 @@ watch(showMembers, async (val) => {
 
       const res = await getGroupMembers(targetId.value)
       const members = res.data || []
-      // 并发加载头像
-      const withAvatars = await Promise.all(members.map(async (m) => {
-        try {
-          const p = await getProfile(m.userId)
-          return { ...m, avatar: p.data.avatar, nickname: p.data.nickname || m.nickname || m.userId }
-        } catch { return { ...m, nickname: m.nickname || m.userId } }
+      memberList.value = members.map(m => ({
+        ...m,
+        avatar: m.avatar || '',
+        nickname: m.nickname || m.userId
       }))
-      memberList.value = withAvatars
 
       // 加载禁言成员列表
       try {
@@ -635,6 +668,7 @@ watch(showMembers, async (val) => {
   }
   if (!val) {
     showKickMode.value = false
+    memberVisibleCount.value = memberPageSize
   }
 })
 
@@ -1013,6 +1047,8 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 12px;
+  max-height: 360px;
+  overflow-y: auto;
 }
 
 .member-item {

@@ -13,6 +13,8 @@ public class GroupMemberVo {
 
     private String nickname;
 
+    private String avatar;
+
     private LocalDateTime joinTime;
 
     private LocalDateTime muteUntil;

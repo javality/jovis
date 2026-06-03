@@ -36,9 +36,13 @@
         <van-button type="primary" block @click="handleAddFriend" :loading="addLoading" :disabled="!selectedUser">确认添加</van-button>
       </div>
     </van-popup>
-    <div class="contact-list" v-if="friendList.length > 0">
+
+    <!-- 搜索好友 -->
+    <van-search v-model="filterKeyword" placeholder="搜索好友昵称" shape="round" class="friend-search" />
+
+    <div class="contact-list" v-if="filteredFriends.length > 0">
       <ContactItem
-        v-for="item in friendList"
+        v-for="item in filteredFriends"
         :key="item.friendId"
         :avatar="item.avatar"
         :nickname="item.nickname"
@@ -46,13 +50,14 @@
         @click="router.push(`/chat/private/${item.friendId}`)"
       />
     </div>
-    <van-empty v-else description="暂无好友" />
+    <van-empty v-else-if="friendList.length > 0 && filterKeyword" description="未找到匹配的好友" />
+    <van-empty v-else-if="friendList.length === 0" description="暂无好友" />
     <TabBar />
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { getFriendList, addFriend } from '@/api/relation'
 import { searchByNickname } from '@/api/account'
@@ -65,6 +70,17 @@ import TabBar from '@/components/TabBar.vue'
 const router = useRouter()
 const userStore = useUserStore()
 const friendList = ref([])
+const filterKeyword = ref('')
+
+const filteredFriends = computed(() => {
+  if (!filterKeyword.value.trim()) return friendList.value
+  const keyword = filterKeyword.value.trim().toLowerCase()
+  return friendList.value.filter(f => {
+    const nickname = (f.nickname || '').toLowerCase()
+    const remark = (f.remark || '').toLowerCase()
+    return nickname.includes(keyword) || remark.includes(keyword)
+  })
+})
 
 async function loadFriendList() {
   try {
@@ -155,6 +171,10 @@ onMounted(() => {
   min-height: 100vh;
   background: #f7f8fa;
   padding-top: 46px;
+
+  .friend-search {
+    padding: 8px 12px;
+  }
 
   .contact-list {
     padding-bottom: 60px;
