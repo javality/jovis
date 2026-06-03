@@ -505,13 +505,25 @@ async function onImageSelected(e) {
 
 // ===== 录音功能 =====
 const recordPending = ref(false) // 正在等待麦克风授权
+const isButtonPressed = ref(false) // 按钮是否处于按下状态
 
 async function startRecording() {
   recordPending.value = true
+  const startTime = Date.now()
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    const elapsed = Date.now() - startTime
+    // 如果耗时超过500ms，说明弹出了权限对话框，用户已不在按住状态
+    if (elapsed > 500) {
+      recordPending.value = false
+      isButtonPressed.value = false
+      stream.getTracks().forEach(t => t.stop())
+      showTip('麦克风权限已开启，请重新按住录音')
+      return
+    }
     // 如果在等待期间用户已松手，直接取消
-    if (!recordPending.value) {
+    if (!recordPending.value || !isButtonPressed.value) {
+      recordPending.value = false
       stream.getTracks().forEach(t => t.stop())
       showTip('语音时间太短')
       return
@@ -532,6 +544,7 @@ async function startRecording() {
     }, 1000)
   } catch (e) {
     recordPending.value = false
+    isButtonPressed.value = false
     showTip('麦克风权限被拒绝')
   }
 }
@@ -593,6 +606,7 @@ function cancelRecording() {
 // 触摸事件处理
 function onRecordTouchStart(e) {
   touchStartY.value = e.touches[0].clientY
+  isButtonPressed.value = true
   startRecording()
 }
 
@@ -603,15 +617,18 @@ function onRecordTouchMove(e) {
 }
 
 function onRecordTouchEnd() {
+  isButtonPressed.value = false
   stopAndSend()
 }
 
 // 鼠标事件处理（桌面端调试）
 function onRecordMouseDown() {
+  isButtonPressed.value = true
   startRecording()
 }
 
 function onRecordMouseUp() {
+  isButtonPressed.value = false
   stopAndSend()
 }
 
