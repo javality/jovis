@@ -1,0 +1,1 @@
+import{X as c}from"./user-DHvz64Hy.js";function r(t){return c.post("/account/import",t)}function o(t){return c.get(`/account/${t}`)}function a(t){return c.get("/account/search",{params:{nickname:t}})}export{o as g,r as i,a as s};

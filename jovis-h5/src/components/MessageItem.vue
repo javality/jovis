@@ -25,6 +25,17 @@
             <span>{{ extraData.duration ? extraData.duration + '"' : '语音' }}</span>
           </div>
         </template>
+        <template v-else-if="msgType === 8">
+          <!-- 视频消息 -->
+          <div v-if="extraData.uploading" class="video-msg uploading">
+            <van-loading size="20" />
+            <span>视频上传中...</span>
+          </div>
+          <div v-else class="video-msg" @click="showVideoPlayer = true" style="cursor:pointer;">
+            <van-icon name="play-circle-o" size="36" color="#fff" class="video-play-icon" />
+            <video :src="extraData.videoUrl" class="video-thumb" preload="metadata"></video>
+          </div>
+        </template>
         <template v-else-if="msgType === 6">
           <!-- 定位消息 -->
           <div class="location-msg" @click="copyLocation" style="cursor:pointer;">
@@ -64,6 +75,14 @@
         <img :src="extraData.imageUrl || content" class="preview-img" />
       </div>
     </teleport>
+
+    <!-- 视频播放器遮罩 -->
+    <teleport to="body">
+      <div v-if="showVideoPlayer" class="video-player-overlay" @click.self="showVideoPlayer = false">
+        <video :src="extraData.videoUrl" controls autoplay class="video-player" @ended="showVideoPlayer = false"></video>
+        <van-icon name="cross" size="28" color="#fff" class="video-close-btn" @click="showVideoPlayer = false" />
+      </div>
+    </teleport>
   </div>
 </template>
 
@@ -88,6 +107,7 @@ const emit = defineEmits(['revoke'])
 // 撤回菜单
 const showRevokeMenu = ref(false)
 const previewImage = ref(false)
+const showVideoPlayer = ref(false)
 let longPressTimer = null
 
 function onTouchStart() {
@@ -365,6 +385,66 @@ function formatTime(time) {
     max-height: 85vh;
     object-fit: contain;
     border-radius: 4px;
+  }
+}
+
+.video-msg {
+  position: relative;
+  width: 180px;
+  height: 120px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  &.uploading {
+    background: #f5f5f5;
+    flex-direction: column;
+    gap: 8px;
+    span { font-size: 12px; color: #999; }
+  }
+
+  .video-thumb {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .video-play-icon {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 2;
+    opacity: 0.85;
+  }
+}
+
+.video-player-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.95);
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  .video-player {
+    max-width: 94%;
+    max-height: 80vh;
+    border-radius: 8px;
+  }
+
+  .video-close-btn {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    cursor: pointer;
   }
 }
 </style>

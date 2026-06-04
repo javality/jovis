@@ -40,6 +40,10 @@
             <div class="action-icon-wrapper"><van-icon name="photo-o" size="24" /></div>
             <span>图片</span>
           </div>
+          <div class="action-item" @click="triggerVideoUpload">
+            <div class="action-icon-wrapper"><van-icon name="video-o" size="24" /></div>
+            <span>视频</span>
+          </div>
           <div class="action-item" @click="openLocationForm">
             <div class="action-icon-wrapper"><van-icon name="location-o" size="24" /></div>
             <span>定位</span>
@@ -60,6 +64,7 @@
       </div>
       <!-- 隐藏的文件input -->
       <input ref="imageInputRef" type="file" accept="image/*" style="display:none" @change="onImageSelected" />
+      <input ref="videoInputRef" type="file" accept="video/*" style="display:none" @change="onVideoSelected" />
     </div>
 
     <!-- 录音遮罩 -->
@@ -256,6 +261,8 @@ const avatarMap = ref({}) // 群聊成员头像缓存 userId -> avatarUrl
 
 // 文件上传相关
 const imageInputRef = ref(null)
+const videoInputRef = ref(null)
+const videoUploading = ref(false)
 
 // 录音相关
 const isRecording = ref(false)
@@ -501,6 +508,53 @@ async function onImageSelected(e) {
       await doSend('[图片]', 2, { imageUrl: url, fileSize: file.size })
     }
   } catch (e) { showToast('上传失败') }
+}
+
+// 视频上传
+function triggerVideoUpload() { videoInputRef.value.click() }
+
+async function onVideoSelected(e) {
+  const file = e.target.files[0]
+  if (!file) return
+  e.target.value = ''
+  // 先发一条“上传中”的临时消息
+  const tempId = 'video_uploading_' + Date.now()
+  const tempMsg = {
+    msgId: tempId,
+    fromId: userStore.userId,
+    content: '',
+    msgType: 8,
+    extra: JSON.stringify({ uploading: true, fileName: file.name }),
+    sendTime: new Date().toISOString(),
+    status: 0
+  }
+  messages.value.push(tempMsg)
+  await nextTick()
+  scrollToBottom()
+
+  const formData = new FormData()
+  formData.append('file', file)
+  try {
+    const res = await axios.post('/api/file/upload/video', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+    if (res.data.code === 0) {
+      const url = res.data.data.url
+      // 移除临时消息
+      const idx = messages.value.findIndex(m => m.msgId === tempId)
+      if (idx >= 0) messages.value.splice(idx, 1)
+      // 发送真实视频消息
+      await doSend('[视频]', 8, { videoUrl: url, fileName: file.name, fileSize: file.size })
+    } else {
+      const idx = messages.value.findIndex(m => m.msgId === tempId)
+      if (idx >= 0) messages.value.splice(idx, 1)
+      showToast('上传失败')
+    }
+  } catch (err) {
+    const idx = messages.value.findIndex(m => m.msgId === tempId)
+    if (idx >= 0) messages.value.splice(idx, 1)
+    showToast('视频上传失败')
+  }
 }
 
 // ===== 录音功能 =====
